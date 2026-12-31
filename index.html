@@ -1,0 +1,1272 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="theme-color" content="#FAF8F5" />
+  <title>Story Shelf</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Lora:ital,wght@0,500;0,600;1,400&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-cream: #FAF8F5;
+      --card-bg: #FFFFFF;
+      --ink-dark: #1E293B;
+      --ink-muted: #64748B;
+      --accent: #D97706;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--bg-cream);
+      color: var(--ink-dark);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      overscroll-behavior-y: none;
+      overflow-x: hidden;
+      min-height: 100dvh;
+    }
+
+    .font-story {
+      font-family: 'Lora', Georgia, serif;
+    }
+
+    /* Safe area padding for notched phones */
+    .safe-top {
+      padding-top: max(12px, env(safe-area-inset-top));
+    }
+    .safe-bottom {
+      padding-bottom: max(16px, env(safe-area-inset-bottom));
+    }
+
+    /* Smooth page flip animations */
+    @keyframes slideInRight {
+      from { opacity: 0; transform: translateX(28px); }
+      to { opacity: 1; transform: translateX(0); }
+    }
+    @keyframes slideInLeft {
+      from { opacity: 0; transform: translateX(-28px); }
+      to { opacity: 1; transform: translateX(0); }
+    }
+    .anim-next {
+      animation: slideInRight 0.24s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    .anim-prev {
+      animation: slideInLeft 0.24s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    /* Hide scrollbars cleanly where appropriate */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    /* Custom aspect ratio for phone-proportioned story cards (2 columns, ~2.5-3 rows visible) */
+    .story-card-aspect {
+      aspect-ratio: 9 / 13.5;
+    }
+  </style>
+</head>
+<body class="select-none">
+
+  <!-- ==================== 1. MAIN GALLERY VIEW ==================== -->
+  <div id="gallery-view" class="min-h-dvh flex flex-col max-w-lg mx-auto">
+    <!-- Sticky Header -->
+    <header class="sticky top-0 z-30 bg-[#FAF8F5]/95 backdrop-blur-md border-b border-stone-200/80 px-4 py-3 safe-top">
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-9 h-9 rounded-xl bg-amber-600 text-white flex items-center justify-center shadow-sm shrink-0">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+            </svg>
+          </div>
+          <div class="truncate">
+            <h1 class="text-lg font-bold tracking-tight text-stone-900 leading-tight">Story Shelf</h1>
+            <p id="gallery-subtitle" class="text-[11px] text-stone-500 truncate">Tap a story to read</p>
+          </div>
+        </div>
+
+        <!-- Header Action Buttons -->
+        <div class="flex items-center gap-1.5 shrink-0">
+          <!-- Sort Last Read to Back Button -->
+          <button id="btn-sort-last" onclick="handleSortLastRead()" title="Move last-opened story to the end"
+            class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-stone-200 text-stone-700 text-xs font-semibold shadow-xs active:scale-95 transition">
+            <svg class="w-4 h-4 text-amber-600 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 4h13M3 8h9m-9 4h6m4 0l4-4m0 0l4 4m-4-4v12" />
+            </svg>
+            <span>Rotate</span>
+          </button>
+
+          <!-- Backup / Settings Menu Button -->
+          <button onclick="openBackupModal()" title="Backup or Restore Stories"
+            class="p-2 rounded-xl bg-white border border-stone-200 text-stone-600 shadow-xs active:scale-95 transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.75a.75.75 0 110-1.5.75.75 0 010 1.5zM12 12.75a.75.75 0 110-1.5.75.75 0 010 1.5zM12 18.75a.75.75 0 110-1.5.75.75 0 010 1.5z" />
+            </svg>
+          </button>
+
+          <!-- Add Story Button -->
+          <button onclick="openEditor(null)"
+            class="flex items-center gap-1 px-3 py-2 rounded-xl bg-amber-600 text-white text-xs font-semibold shadow-sm active:scale-95 transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+            </svg>
+            <span>New</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- 2-Column Scrollable Grid -->
+    <main class="flex-1 px-3.5 pt-3.5 pb-10 safe-bottom">
+      <div id="story-grid" class="grid grid-cols-2 gap-3.5">
+        <!-- Story Cards Rendered Here -->
+      </div>
+
+      <!-- Empty State -->
+      <div id="empty-state" class="hidden flex-col items-center justify-center text-center py-20 px-6">
+        <div class="w-16 h-16 rounded-2xl bg-amber-100 text-amber-700 flex items-center justify-center mb-4">
+          <svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.042A8.967 8.967 0 006 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 016 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 016-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0018 18a8.967 8.967 0 00-6 2.292m0-14.25v14.25" />
+          </svg>
+        </div>
+        <h2 class="text-base font-bold text-stone-800">No stories on your shelf</h2>
+        <p class="text-xs text-stone-500 mt-1 max-w-xs">Tap "+ New" to paste a story and add your own pictures.</p>
+        <button onclick="openEditor(null)" class="mt-5 px-5 py-2.5 rounded-xl bg-amber-600 text-white text-sm font-semibold shadow-sm">
+          Create Your First Story
+        </button>
+      </div>
+    </main>
+  </div>
+
+  <!-- ==================== 2. SWIPEABLE READER VIEW ==================== -->
+  <div id="reader-view" class="hidden fixed inset-0 z-40 bg-[#FAF8F5] flex flex-col max-w-lg mx-auto">
+    <!-- Top Reader Bar -->
+    <div class="flex items-center justify-between px-3.5 py-2.5 border-b border-stone-200/70 bg-[#FAF8F5] safe-top shrink-0">
+      <button onclick="closeReader()" class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-stone-200 text-stone-700 text-xs font-semibold active:scale-95 transition">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5" />
+        </svg>
+        <span>Shelf</span>
+      </button>
+
+      <div class="text-center px-2 min-w-0 flex-1">
+        <h2 id="reader-title" class="text-xs font-bold text-stone-800 truncate">Story Title</h2>
+        <p id="reader-page-indicator" class="text-[11px] font-medium text-amber-700">Page 1 of 1</p>
+      </div>
+
+      <button onclick="editCurrentStory()" class="px-3 py-2 rounded-xl bg-white border border-stone-200 text-stone-700 text-xs font-semibold active:scale-95 transition">
+        Edit
+      </button>
+    </div>
+
+    <!-- Interactive Swipe Surface -->
+    <div id="reader-swipe-area" class="flex-1 flex flex-col overflow-hidden relative touch-pan-y">
+      <!-- Page Content Container (Animated on Swipe) -->
+      <div id="reader-page-card" class="flex-1 flex flex-col p-3.5 pb-2 overflow-hidden">
+        
+        <!-- Top ~62%: Main Picture Area (Blank clean canvas when no picture exists for this page) -->
+        <div id="reader-image-slot" class="w-full h-[60%] rounded-2xl overflow-hidden flex items-center justify-center relative transition-colors">
+          <!-- Image injected dynamically or left blank -->
+        </div>
+
+        <!-- Bottom ~38%: Fixed Dedicated Reading Space Underneath Picture -->
+        <div class="w-full h-[40%] pt-3 flex flex-col justify-between">
+          <div id="reader-text-box" class="flex-1 bg-white rounded-2xl border border-stone-200/80 shadow-xs px-4 py-3.5 flex items-center justify-center overflow-hidden">
+            <p id="reader-text" class="font-story text-stone-800 text-[17px] sm:text-[18px] leading-[1.58] text-left w-full select-text">
+              <!-- Page words appear here -->
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Subtle Left/Right Tap Zones for Non-Swipe / Desktop Convenience -->
+      <button onclick="prevPage()" aria-label="Previous Page" class="hidden sm:flex items-center justify-center absolute left-2 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-white/85 border border-stone-200 text-stone-700 shadow-sm hover:bg-white">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+      </button>
+      <button onclick="nextPage()" aria-label="Next Page" class="hidden sm:flex items-center justify-center absolute right-2 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-white/85 border border-stone-200 text-stone-700 shadow-sm hover:bg-white">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+      </button>
+    </div>
+
+    <!-- Bottom Progress Dots & Swipe Hint -->
+    <div class="px-4 py-2.5 flex items-center justify-between bg-[#FAF8F5] safe-bottom shrink-0">
+      <button id="btn-prev-mobile" onclick="prevPage()" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-stone-500 active:bg-stone-200/70">
+        ← Prev
+      </button>
+
+      <div id="reader-dots" class="flex items-center gap-1.5 overflow-x-auto max-w-[55%] py-1 no-scrollbar">
+        <!-- Page dots -->
+      </div>
+
+      <button id="btn-next-mobile" onclick="nextPage()" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-amber-700 active:bg-amber-100/70">
+        Next →
+      </button>
+    </div>
+  </div>
+
+  <!-- ==================== 3. EDIT / CREATE STORY VIEW ==================== -->
+  <div id="editor-view" class="hidden fixed inset-0 z-50 bg-[#FAF8F5] flex flex-col max-w-lg mx-auto">
+    <!-- Editor Header -->
+    <div class="flex items-center justify-between px-4 py-3 border-b border-stone-200 bg-[#FAF8F5] safe-top shrink-0">
+      <button onclick="closeEditor()" class="px-3 py-1.5 rounded-xl bg-white border border-stone-200 text-stone-700 text-xs font-semibold active:scale-95 transition">
+        Cancel
+      </button>
+      <h2 id="editor-heading" class="text-sm font-bold text-stone-900">New Story</h2>
+      <button onclick="saveStoryFromEditor()" class="px-4 py-1.5 rounded-xl bg-amber-600 text-white text-xs font-bold shadow-xs active:scale-95 transition">
+        Save
+      </button>
+    </div>
+
+    <!-- Scrollable Form Content -->
+    <div class="flex-1 overflow-y-auto px-4 py-4 space-y-5 safe-bottom">
+      
+      <!-- Title & Thumbnail Row -->
+      <div class="bg-white p-3.5 rounded-2xl border border-stone-200/90 shadow-xs space-y-3.5">
+        <div>
+          <label class="block text-xs font-bold text-stone-700 uppercase tracking-wider mb-1">Story Title</label>
+          <input id="edit-title" type="text" placeholder="e.g., The Little Moon Boat"
+            class="w-full px-3.5 py-2.5 rounded-xl bg-stone-50 border border-stone-200 text-sm font-medium text-stone-900 focus:outline-none focus:border-amber-500" />
+        </div>
+
+        <!-- Cover Thumbnail Picker -->
+        <div>
+          <label class="block text-xs font-bold text-stone-700 uppercase tracking-wider mb-1.5">Home Screen Thumbnail</label>
+          <div class="flex items-center gap-3.5">
+            <div id="edit-cover-preview" class="w-16 h-24 rounded-xl bg-stone-100 border border-dashed border-stone-300 flex items-center justify-center overflow-hidden shrink-0">
+              <span class="text-[10px] text-stone-400 text-center px-1">No Cover</span>
+            </div>
+            <div class="flex-1 space-y-2">
+              <label class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-800 text-xs font-semibold cursor-pointer active:scale-95 transition">
+                <svg class="w-4 h-4 text-amber-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 15.75l5.159-5.159a2.25 2.25 0 013.182 0l5.159 5.159m-1.5-1.5l1.409-1.409a2.25 2.25 0 013.182 0l2.909 2.909m-18 3.75h16.5a1.5 1.5 0 001.5-1.5V6a1.5 1.5 0 00-1.5-1.5H3.75A1.5 1.5 0 002.25 6v12a1.5 1.5 0 001.5 1.5zm10.5-11.25h.008v.008h-.008V8.25zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0z" />
+                </svg>
+                <span>Choose Cover Photo</span>
+                <input id="input-cover-file" type="file" accept="image/*" class="hidden" onchange="handleCoverUpload(event)" />
+              </label>
+              <button id="btn-clear-cover" type="button" onclick="clearCoverImage()" class="hidden block text-[11px] text-rose-600 font-medium">
+                Remove cover
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Story Text Paste Box & Auto-Pagination Controls -->
+      <div class="bg-white p-3.5 rounded-2xl border border-stone-200/90 shadow-xs space-y-3">
+        <div class="flex items-center justify-between">
+          <label class="block text-xs font-bold text-stone-700 uppercase tracking-wider">Paste Story Text</label>
+          <span id="live-page-badge" class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800">
+            0 pages
+          </span>
+        </div>
+
+        <textarea id="edit-raw-text" rows="7" oninput="recalculatePages()"
+          placeholder="Paste your entire story here. It will automatically break up paragraphs and sentences into clean, readable pages that fit underneath each picture..."
+          class="w-full p-3 rounded-xl bg-stone-50 border border-stone-200 text-sm text-stone-800 leading-relaxed focus:outline-none focus:border-amber-500 select-text"></textarea>
+
+        <!-- Words/Characters Per Page Density Selector -->
+        <div class="pt-1">
+          <div class="flex items-center justify-between text-xs mb-1.5">
+            <span class="font-semibold text-stone-600">Text Amount Per Page:</span>
+            <span id="density-label" class="font-bold text-amber-700">Medium (~250 chars)</span>
+          </div>
+          <div class="grid grid-cols-3 gap-2">
+            <button type="button" onclick="setPageDensity(180, 'Short (~180 chars)', this)" class="density-btn py-1.5 rounded-lg border border-stone-200 text-xs font-semibold text-stone-600 bg-stone-50">Short</button>
+            <button type="button" onclick="setPageDensity(255, 'Medium (~255 chars)', this)" class="density-btn py-1.5 rounded-lg border-2 border-amber-600 text-xs font-bold text-amber-800 bg-amber-50">Medium</button>
+            <button type="button" onclick="setPageDensity(330, 'Long (~330 chars)', this)" class="density-btn py-1.5 rounded-lg border border-stone-200 text-xs font-semibold text-stone-600 bg-stone-50">Long</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Story Pictures Uploader (Sequential Page Assignment) -->
+      <div class="bg-white p-3.5 rounded-2xl border border-stone-200/90 shadow-xs space-y-3">
+        <div class="flex items-center justify-between">
+          <div>
+            <label class="block text-xs font-bold text-stone-700 uppercase tracking-wider">Page Pictures</label>
+            <p class="text-[11px] text-stone-500 mt-0.5">Pictures assign to Page 1, 2, 3... Extra pages stay blank with words.</p>
+          </div>
+          <label class="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-amber-600 text-white text-xs font-semibold cursor-pointer shadow-xs active:scale-95 transition shrink-0">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+            </svg>
+            <span>Add Pics</span>
+            <input id="input-page-images" type="file" accept="image/*" multiple class="hidden" onchange="handleMultipleImagesUpload(event)" />
+          </label>
+        </div>
+
+        <!-- Live Page-by-Page Breakdown Preview -->
+        <div id="editor-pages-preview" class="space-y-2.5 pt-1">
+          <!-- Generated page preview cards -->
+        </div>
+      </div>
+
+      <!-- Delete Story Button (Only when editing an existing story) -->
+      <div id="delete-story-section" class="hidden pt-2 pb-6">
+        <button type="button" onclick="confirmDeleteStory()" class="w-full py-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold active:scale-98 transition">
+          Delete This Story
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 4. BACKUP / EXPORT MODAL ==================== -->
+  <div id="backup-modal" class="hidden fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-end sm:items-center justify-center p-4">
+    <div class="bg-white w-full max-w-md rounded-3xl p-5 space-y-4 shadow-xl safe-bottom">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold text-stone-900">Library Backup & Storage</h3>
+        <button onclick="closeBackupModal()" class="p-1.5 rounded-full bg-stone-100 text-stone-600">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <p class="text-xs text-stone-600 leading-relaxed">
+        Your stories and uploaded photos are saved directly inside your phone's browser database. You can also export a backup file to save or move to another device.
+      </p>
+      <div class="grid grid-cols-1 gap-2.5">
+        <button onclick="exportLibraryJSON()" class="w-full py-3 px-4 rounded-xl bg-amber-600 text-white text-xs font-bold flex items-center justify-center gap-2 shadow-xs">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+          <span>Download Story Backup (.json)</span>
+        </button>
+        <label class="w-full py-3 px-4 rounded-xl bg-stone-100 text-stone-800 text-xs font-bold flex items-center justify-center gap-2 cursor-pointer border border-stone-200">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+          <span>Restore From Backup (.json)</span>
+          <input type="file" accept=".json,application/json" class="hidden" onchange="importLibraryJSON(event)" />
+        </label>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 5. CUSTOM CONFIRM DIALOG ==================== -->
+  <div id="confirm-modal" class="hidden fixed inset-0 z-50 bg-black/45 flex items-center justify-center p-5">
+    <div class="bg-white w-full max-w-xs rounded-2xl p-5 shadow-xl space-y-4">
+      <h3 id="confirm-title" class="text-sm font-bold text-stone-900">Are you sure?</h3>
+      <p id="confirm-msg" class="text-xs text-stone-600 leading-relaxed">This cannot be undone.</p>
+      <div class="flex items-center justify-end gap-2">
+        <button onclick="closeConfirmModal()" class="px-3.5 py-2 rounded-xl bg-stone-100 text-stone-700 text-xs font-semibold">Cancel</button>
+        <button id="confirm-yes-btn" class="px-3.5 py-2 rounded-xl bg-rose-600 text-white text-xs font-bold">Delete</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 6. TOAST NOTIFICATION ==================== -->
+  <div id="toast" class="pointer-events-none fixed bottom-6 left-1/2 -translate-x-1/2 z-50 opacity-0 transition-opacity duration-200">
+    <div id="toast-text" class="px-4 py-2.5 rounded-full bg-stone-900/95 text-white text-xs font-semibold shadow-lg whitespace-nowrap">
+      Notification
+    </div>
+  </div>
+
+  <script>
+    /* ==========================================================================
+       INDEXEDDB PERSISTENT STORAGE LAYER
+       Stores stories & compressed images locally on the device without 5MB limits
+       ========================================================================== */
+    const DB_NAME = 'StoryShelfDB';
+    const DB_VERSION = 1;
+    const STORE_STORIES = 'stories';
+    const STORE_META = 'meta';
+
+    let db = null;
+    let stories = [];
+    let lastClickedStoryId = null;
+
+    // Reader state
+    let activeStory = null;
+    let currentPageIndex = 0;
+
+    // Editor state
+    let editingStoryId = null;
+    let editorCoverData = null;
+    let editorImages = []; // Array of base64 JPEG data URLs corresponding to pages 0, 1, 2...
+    let editorPageTexts = [];
+    let editorMaxChars = 255;
+
+    function initDB() {
+      return new Promise((resolve, reject) => {
+        const request = indexedDB.open(DB_NAME, DB_VERSION);
+        request.onupgradeneeded = (e) => {
+          const database = e.target.result;
+          if (!database.objectStoreNames.contains(STORE_STORIES)) {
+            database.createObjectStore(STORE_STORIES, { keyPath: 'id' });
+          }
+          if (!database.objectStoreNames.contains(STORE_META)) {
+            database.createObjectStore(STORE_META, { keyPath: 'key' });
+          }
+        };
+        request.onsuccess = (e) => {
+          db = e.target.result;
+          resolve(db);
+        };
+        request.onerror = (e) => reject(e.target.error);
+      });
+    }
+
+    function dbGetAllStories() {
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_STORIES, 'readonly');
+        const store = tx.objectStore(STORE_STORIES);
+        const req = store.getAll();
+        req.onsuccess = () => {
+          const list = req.result || [];
+          list.sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+          resolve(list);
+        };
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    function dbSaveAllStories(list) {
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_STORIES, 'readwrite');
+        const store = tx.objectStore(STORE_STORIES);
+        store.clear();
+        list.forEach((story, idx) => {
+          story.order = idx;
+          store.put(story);
+        });
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+
+    function dbGetMeta(key) {
+      return new Promise((resolve) => {
+        const tx = db.transaction(STORE_META, 'readonly');
+        const req = tx.objectStore(STORE_META).get(key);
+        req.onsuccess = () => resolve(req.result ? req.result.value : null);
+        req.onerror = () => resolve(null);
+      });
+    }
+
+    function dbSetMeta(key, value) {
+      return new Promise((resolve) => {
+        const tx = db.transaction(STORE_META, 'readwrite');
+        tx.objectStore(STORE_META).put({ key, value });
+        tx.oncomplete = () => resolve();
+      });
+    }
+
+    /* ==========================================================================
+       STARTER STORIES (Embedded SVG Illustrations for Instant Offline Preview)
+       ========================================================================== */
+    function makeIllustrationSVG(bg1, bg2, iconType, accent) {
+      let art = '';
+      if (iconType === 'moon') {
+        art = `<circle cx="200" cy="145" r="54" fill="#FEF3C7"/><circle cx="218" cy="133" r="46" fill="${bg1}"/><path d="M90 250 Q200 205 310 250 L285 280 Q200 250 115 280 Z" fill="${accent}"/><circle cx="115" cy="90" r="3" fill="#FFF"/><circle cx="290" cy="80" r="4" fill="#FFF"/><circle cx="265" cy="175" r="2.5" fill="#FFF"/>`;
+      } else if (iconType === 'forest') {
+        art = `<circle cx="200" cy="120" r="45" fill="#FDE68A" opacity="0.85"/><polygon points="120,275 165,140 210,275" fill="#065F46"/><polygon points="185,275 235,125 285,275" fill="#047857"/><rect x="0" y="270" width="400" height="70" fill="#064E3B"/>`;
+      } else if (iconType === 'lantern') {
+        art = `<line x1="200" y1="30" x2="200" y2="105" stroke="#78350F" stroke-width="5"/><rect x="160" y="105" width="80" height="115" rx="18" fill="#FBBF24" stroke="#92400E" stroke-width="6"/><circle cx="200" cy="162" r="28" fill="#FEF9C3"/>`;
+      } else {
+        art = `<path d="M60 245 Q130 175 200 245 T340 245" fill="none" stroke="#FFF" stroke-width="8" stroke-linecap="round"/><circle cx="275" cy="105" r="34" fill="#FDBA74"/>`;
+      }
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 340"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="${bg1}"/><stop offset="100%" stop-color="${bg2}"/></linearGradient></defs><rect width="400" height="340" fill="url(#g)"/>${art}</svg>`;
+      return 'data:image/svg+xml;utf8,' + encodeURIComponent(svg);
+    }
+
+    function getDefaultSampleStories() {
+      const s1Img1 = makeIllustrationSVG('#1E293B', '#334155', 'moon', '#D97706');
+      const s1Img2 = makeIllustrationSVG('#0F172A', '#1E3A8A', 'ocean', '#38BDF8');
+      const s2Img1 = makeIllustrationSVG('#D1FAE5', '#6EE7B7', 'forest', '#059669');
+      const s3Img1 = makeIllustrationSVG('#FEF3C7', '#FDE68A', 'lantern', '#D97706');
+      const s4Img1 = makeIllustrationSVG('#E0E7FF', '#C7D2FE', 'ocean', '#4F46E5');
+
+      const s1Text = "Every evening when the harbor grew quiet, Mina untied her small wooden boat and drifted toward the silver reflection of the moon.\n\nTonight the water was smooth as glass. A curious sea otter popped its head beside the oar and chirped softly.\n\nBeyond the lighthouse, the stars seemed close enough to catch in a teacup. Mina leaned back, listening to the gentle hush of the waves until it was time to row home.";
+      const s2Text = "Deep inside Whispering Pine Valley lived a tiny fox who collected fallen autumn leaves shaped like hearts.\n\nHe tucked each leaf carefully beneath the roots of an old oak tree so winter winds wouldn't scatter them.\n\nWhen spring finally returned, the hidden leaves had turned into a soft, mossy bed where tired travelers could rest.";
+      const s3Text = "High above the cobblestone street hung an old brass lantern that never needed oil.\n\nWhenever someone walked past feeling worried, the lantern glowed a little brighter, casting warm golden circles across their shoes.";
+      const s4Text = "Cloud Painter Theo woke before sunrise with a bucket of lavender mist and a brush made of dandelion fluff.\n\nWith three wide sweeps across the eastern sky, he turned a gray morning into a ribbon of rose and gold.";
+
+      return [
+        {
+          id: 'sample-1',
+          title: 'The Little Moon Boat',
+          coverImage: s1Img1,
+          rawText: s1Text,
+          maxChars: 245,
+          pages: [
+            { text: "Every evening when the harbor grew quiet, Mina untied her small wooden boat and drifted toward the silver reflection of the moon.", image: s1Img1 },
+            { text: "Tonight the water was smooth as glass. A curious sea otter popped its head beside the oar and chirped softly.", image: s1Img2 },
+            { text: "Beyond the lighthouse, the stars seemed close enough to catch in a teacup. Mina leaned back, listening to the gentle hush of the waves until it was time to row home.", image: null }
+          ],
+          order: 0
+        },
+        {
+          id: 'sample-2',
+          title: 'Fox of Whispering Pine',
+          coverImage: s2Img1,
+          rawText: s2Text,
+          maxChars: 245,
+          pages: [
+            { text: "Deep inside Whispering Pine Valley lived a tiny fox who collected fallen autumn leaves shaped like hearts.", image: s2Img1 },
+            { text: "He tucked each leaf carefully beneath the roots of an old oak tree so winter winds wouldn't scatter them.", image: null },
+            { text: "When spring finally returned, the hidden leaves had turned into a soft, mossy bed where tired travelers could rest.", image: null }
+          ],
+          order: 1
+        },
+        {
+          id: 'sample-3',
+          title: 'The Brass Lantern',
+          coverImage: s3Img1,
+          rawText: s3Text,
+          maxChars: 245,
+          pages: [
+            { text: "High above the cobblestone street hung an old brass lantern that never needed oil.", image: s3Img1 },
+            { text: "Whenever someone walked past feeling worried, the lantern glowed a little brighter, casting warm golden circles across their shoes.", image: null }
+          ],
+          order: 2
+        },
+        {
+          id: 'sample-4',
+          title: 'Morning Cloud Painter',
+          coverImage: s4Img1,
+          rawText: s4Text,
+          maxChars: 245,
+          pages: [
+            { text: "Cloud Painter Theo woke before sunrise with a bucket of lavender mist and a brush made of dandelion fluff.", image: s4Img1 },
+            { text: "With three wide sweeps across the eastern sky, he turned a gray morning into a ribbon of rose and gold.", image: null }
+          ],
+          order: 3
+        }
+      ];
+    }
+
+    /* ==========================================================================
+       TEXT AUTO-DISPERSION / PAGINATION ENGINE
+       Respects paragraph breaks & sentence boundaries so every page has a
+       consistent, balanced amount of text that fits cleanly under the picture.
+       ========================================================================== */
+    function autoPaginateText(rawText, maxChars = 255) {
+      const cleaned = (rawText || '').replace(/\r\n/g, '\n').trim();
+      if (!cleaned) return [];
+
+      // Split into natural paragraphs first
+      const paragraphs = cleaned.split(/\n\s*\n|\n/).map(p => p.trim()).filter(Boolean);
+      const pages = [];
+      let currentChunk = '';
+
+      for (const para of paragraphs) {
+        // If paragraph itself fits nicely into currentChunk
+        if (currentChunk && (currentChunk.length + para.length + 2) <= maxChars) {
+          currentChunk += '\n\n' + para;
+          continue;
+        }
+
+        // Flush existing chunk before starting a long paragraph
+        if (currentChunk) {
+          pages.push(currentChunk.trim());
+          currentChunk = '';
+        }
+
+        // If single paragraph fits within maxChars
+        if (para.length <= maxChars) {
+          currentChunk = para;
+          continue;
+        }
+
+        // Otherwise break paragraph by sentences first, then words
+        const sentences = para.match(/[^.!?]+[.!?]+[\])'"`’”]*|.+$/g) || [para];
+        for (const sentence of sentences) {
+          const s = sentence.trim();
+          if (!s) continue;
+
+          if ((currentChunk.length + s.length + 1) <= maxChars) {
+            currentChunk = currentChunk ? (currentChunk + ' ' + s) : s;
+          } else {
+            if (currentChunk) {
+              pages.push(currentChunk.trim());
+              currentChunk = '';
+            }
+            // If a single sentence is longer than maxChars, split cleanly on words
+            if (s.length > maxChars) {
+              const words = s.split(/\s+/);
+              for (const word of words) {
+                if ((currentChunk.length + word.length + 1) <= maxChars) {
+                  currentChunk = currentChunk ? (currentChunk + ' ' + word) : word;
+                } else {
+                  if (currentChunk) pages.push(currentChunk.trim());
+                  currentChunk = word;
+                }
+              }
+            } else {
+              currentChunk = s;
+            }
+          }
+        }
+      }
+
+      if (currentChunk.trim()) {
+        pages.push(currentChunk.trim());
+      }
+
+      return pages;
+    }
+
+    /* ==========================================================================
+       IMAGE COMPRESSION HELPER (Resizes phone camera photos for smooth storage)
+       ========================================================================== */
+    function compressImageFile(file, maxDimension = 1100, quality = 0.82) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = (event) => {
+          const img = new Image();
+          img.onload = () => {
+            let { width, height } = img;
+            if (width > maxDimension || height > maxDimension) {
+              if (width > height) {
+                height = Math.round((height * maxDimension) / width);
+                width = maxDimension;
+              } else {
+                width = Math.round((width * maxDimension) / height);
+                height = maxDimension;
+              }
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, width, height);
+            resolve(canvas.toDataURL('image/jpeg', quality));
+          };
+          img.onerror = reject;
+          img.src = event.target.result;
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    /* ==========================================================================
+       GALLERY RENDERING & SORT ("MOVE LAST CLICKED TO END")
+       ========================================================================== */
+    function renderGallery() {
+      const grid = document.getElementById('story-grid');
+      const empty = document.getElementById('empty-state');
+      const subtitle = document.getElementById('gallery-subtitle');
+
+      grid.innerHTML = '';
+
+      if (stories.length === 0) {
+        grid.classList.add('hidden');
+        empty.classList.remove('hidden');
+        empty.classList.add('flex');
+        subtitle.textContent = '0 stories';
+        return;
+      }
+
+      grid.classList.remove('hidden');
+      empty.classList.add('hidden');
+      empty.classList.remove('flex');
+      subtitle.textContent = `${stories.length} ${stories.length === 1 ? 'story' : 'stories'} • Tap to read`;
+
+      stories.forEach((story, index) => {
+        const isLastClicked = story.id === lastClickedStoryId;
+        const coverSrc = story.coverImage || (story.pages.find(p => p.image)?.image) || null;
+        const pageCount = story.pages.length;
+
+        const card = document.createElement('div');
+        card.className = 'story-card-aspect relative rounded-2xl overflow-hidden bg-white border border-stone-200/90 shadow-sm active:scale-[0.98] transition-transform cursor-pointer flex flex-col';
+        card.onclick = () => openStoryReader(story.id);
+
+        const fallbackColors = [
+          'from-amber-100 to-orange-200 text-amber-900',
+          'from-emerald-100 to-teal-200 text-emerald-900',
+          'from-sky-100 to-indigo-200 text-indigo-900',
+          'from-rose-100 to-amber-100 text-rose-900'
+        ];
+        const palette = fallbackColors[index % fallbackColors.length];
+
+        card.innerHTML = `
+          <div class="relative flex-1 w-full overflow-hidden bg-stone-100">
+            ${coverSrc
+              ? `<img src="${coverSrc}" alt="${escapeHTML(story.title)}" class="w-full h-full object-cover" loading="lazy" />`
+              : `<div class="w-full h-full bg-gradient-to-br ${palette} p-4 flex flex-col items-center justify-center text-center">
+                   <svg class="w-9 h-9 opacity-60 mb-2" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                     <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.042A8.967 8.967 0 006 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 016 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 016-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0018 18a8.967 8.967 0 00-6 2.292m0-14.25v14.25" />
+                   </svg>
+                   <span class="font-story font-semibold text-sm line-clamp-3">${escapeHTML(story.title)}</span>
+                 </div>`
+            }
+            ${isLastClicked ? `
+              <span class="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-stone-900/75 backdrop-blur-xs text-white text-[10px] font-semibold">
+                Last read
+              </span>
+            ` : ''}
+            <button type="button" onclick="event.stopPropagation(); openEditor('${story.id}')" aria-label="Edit story"
+              class="absolute top-2 right-2 w-7 h-7 rounded-full bg-white/85 backdrop-blur-xs text-stone-700 flex items-center justify-center shadow-xs active:scale-90">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L6.832 19.82a4.5 4.5 0 01-1.897 1.13l-2.685.8.8-2.685a4.5 4.5 0 011.13-1.897L16.863 4.487z" />
+              </svg>
+            </button>
+          </div>
+          <div class="px-3 py-2.5 bg-white shrink-0 border-t border-stone-100">
+            <h3 class="text-xs font-bold text-stone-900 truncate">${escapeHTML(story.title)}</h3>
+            <p class="text-[10px] text-stone-500 mt-0.5">${pageCount} ${pageCount === 1 ? 'page' : 'pages'}</p>
+          </div>
+        `;
+
+        grid.appendChild(card);
+      });
+    }
+
+    async function handleSortLastRead() {
+      if (stories.length < 2) {
+        showToast('Add at least 2 stories to rotate order');
+        return;
+      }
+
+      // Target the last clicked story; if none clicked yet, rotate the first story to the end
+      let targetIdx = lastClickedStoryId
+        ? stories.findIndex(s => s.id === lastClickedStoryId)
+        : 0;
+
+      if (targetIdx === -1) targetIdx = 0;
+
+      if (targetIdx === stories.length - 1) {
+        showToast(`"${stories[targetIdx].title}" is already at the end`);
+        return;
+      }
+
+      const [movedStory] = stories.splice(targetIdx, 1);
+      stories.push(movedStory);
+
+      await dbSaveAllStories(stories);
+      renderGallery();
+      showToast(`Moved "${movedStory.title}" to the back`);
+    }
+
+    /* ==========================================================================
+       STORY READER & SWIPE GESTURE HANDLING
+       ========================================================================== */
+    async function openStoryReader(storyId) {
+      const found = stories.find(s => s.id === storyId);
+      if (!found) return;
+
+      activeStory = found;
+      currentPageIndex = 0;
+
+      // Record as last clicked story for the Sort/Rotate button
+      lastClickedStoryId = storyId;
+      await dbSetMeta('lastClickedStoryId', storyId);
+
+      document.getElementById('reader-title').textContent = activeStory.title;
+      document.getElementById('gallery-view').classList.add('hidden');
+      document.getElementById('reader-view').classList.remove('hidden');
+
+      renderReaderPage('none');
+    }
+
+    function closeReader() {
+      document.getElementById('reader-view').classList.add('hidden');
+      document.getElementById('gallery-view').classList.remove('hidden');
+      renderGallery();
+    }
+
+    function editCurrentStory() {
+      if (!activeStory) return;
+      const id = activeStory.id;
+      document.getElementById('reader-view').classList.add('hidden');
+      openEditor(id);
+    }
+
+    function renderReaderPage(direction = 'none') {
+      if (!activeStory || !activeStory.pages.length) return;
+
+      const total = activeStory.pages.length;
+      const page = activeStory.pages[currentPageIndex];
+
+      document.getElementById('reader-page-indicator').textContent = `Page ${currentPageIndex + 1} of ${total}`;
+
+      const card = document.getElementById('reader-page-card');
+      card.classList.remove('anim-next', 'anim-prev');
+      void card.offsetWidth; // trigger reflow for smooth animation
+      if (direction === 'next') card.classList.add('anim-next');
+      if (direction === 'prev') card.classList.add('anim-prev');
+
+      // Top Picture Area: If image exists, display it; if not, keep it cleanly blank!
+      const imageSlot = document.getElementById('reader-image-slot');
+      if (page.image) {
+        imageSlot.className = 'w-full h-[60%] rounded-2xl overflow-hidden flex items-center justify-center bg-white border border-stone-200/80 shadow-xs';
+        imageSlot.innerHTML = `<img src="${page.image}" alt="Page ${currentPageIndex + 1}" class="w-full h-full object-contain bg-stone-50" />`;
+      } else {
+        // Blank space with just words at the bottom as requested
+        imageSlot.className = 'w-full h-[60%] rounded-2xl flex items-center justify-center bg-transparent';
+        imageSlot.innerHTML = '';
+      }
+
+      // Bottom Words Area
+      const textEl = document.getElementById('reader-text');
+      textEl.textContent = page.text;
+
+      // Auto-scale font slightly if a long chunk is displayed on a small screen
+      if (page.text.length > 300) {
+        textEl.className = 'font-story text-stone-800 text-[15px] sm:text-[16px] leading-[1.5] text-left w-full select-text';
+      } else if (page.text.length > 220) {
+        textEl.className = 'font-story text-stone-800 text-[16px] sm:text-[17px] leading-[1.55] text-left w-full select-text';
+      } else {
+        textEl.className = 'font-story text-stone-800 text-[18px] sm:text-[19px] leading-[1.6] text-left w-full select-text';
+      }
+
+      // Update Prev/Next button states
+      document.getElementById('btn-prev-mobile').style.opacity = currentPageIndex === 0 ? '0.35' : '1';
+      document.getElementById('btn-next-mobile').textContent = currentPageIndex === total - 1 ? 'Done ✓' : 'Next →';
+
+      // Render progress dots
+      const dotsContainer = document.getElementById('reader-dots');
+      dotsContainer.innerHTML = '';
+      for (let i = 0; i < total; i++) {
+        const dot = document.createElement('button');
+        dot.className = i === currentPageIndex
+          ? 'w-5 h-2 rounded-full bg-amber-600 transition-all shrink-0'
+          : 'w-2 h-2 rounded-full bg-stone-300 transition-all shrink-0';
+        dot.onclick = () => {
+          const dir = i > currentPageIndex ? 'next' : 'prev';
+          currentPageIndex = i;
+          renderReaderPage(dir);
+        };
+        dotsContainer.appendChild(dot);
+      }
+    }
+
+    function nextPage() {
+      if (!activeStory) return;
+      if (currentPageIndex < activeStory.pages.length - 1) {
+        currentPageIndex++;
+        renderReaderPage('next');
+      } else {
+        closeReader();
+        showToast('Finished story!');
+      }
+    }
+
+    function prevPage() {
+      if (!activeStory) return;
+      if (currentPageIndex > 0) {
+        currentPageIndex--;
+        renderReaderPage('prev');
+      }
+    }
+
+    // Touch Swipe Gesture Listener for Turning Pages
+    (function setupSwipeGestures() {
+      const swipeArea = document.getElementById('reader-swipe-area');
+      let touchStartX = 0;
+      let touchStartY = 0;
+
+      swipeArea.addEventListener('touchstart', (e) => {
+        if (e.touches.length === 1) {
+          touchStartX = e.touches[0].clientX;
+          touchStartY = e.touches[0].clientY;
+        }
+      }, { passive: true });
+
+      swipeArea.addEventListener('touchend', (e) => {
+        if (!touchStartX) return;
+        const touchEndX = e.changedTouches[0].clientX;
+        const touchEndY = e.changedTouches[0].clientY;
+        const diffX = touchStartX - touchEndX;
+        const diffY = touchStartY - touchEndY;
+
+        // Horizontal swipe threshold (42px) and mostly horizontal movement
+        if (Math.abs(diffX) > 42 && Math.abs(diffX) > Math.abs(diffY) * 1.2) {
+          if (diffX > 0) {
+            nextPage(); // Swiped left -> go to next page
+          } else {
+            prevPage(); // Swiped right -> go to previous page
+          }
+        }
+        touchStartX = 0;
+        touchStartY = 0;
+      }, { passive: true });
+
+      // Keyboard arrow support as well
+      document.addEventListener('keydown', (e) => {
+        if (document.getElementById('reader-view').classList.contains('hidden')) return;
+        if (e.key === 'ArrowRight') nextPage();
+        if (e.key === 'ArrowLeft') prevPage();
+        if (e.key === 'Escape') closeReader();
+      });
+    })();
+
+    /* ==========================================================================
+       EDIT / CREATE STORY MODE & AUTO-DISPERSION PREVIEW
+       ========================================================================== */
+    function openEditor(storyId) {
+      editingStoryId = storyId;
+      const deleteSection = document.getElementById('delete-story-section');
+
+      if (storyId) {
+        const story = stories.find(s => s.id === storyId);
+        document.getElementById('editor-heading').textContent = 'Edit Story';
+        document.getElementById('edit-title').value = story.title;
+        document.getElementById('edit-raw-text').value = story.rawText || story.pages.map(p => p.text).join('\n\n');
+        editorCoverData = story.coverImage || null;
+        editorImages = story.pages.map(p => p.image || null);
+        editorMaxChars = story.maxChars || 255;
+        deleteSection.classList.remove('hidden');
+      } else {
+        document.getElementById('editor-heading').textContent = 'New Story';
+        document.getElementById('edit-title').value = '';
+        document.getElementById('edit-raw-text').value = '';
+        editorCoverData = null;
+        editorImages = [];
+        editorMaxChars = 255;
+        deleteSection.classList.add('hidden');
+      }
+
+      updateCoverPreviewUI();
+      syncDensityButtonsUI();
+      recalculatePages();
+
+      document.getElementById('gallery-view').classList.add('hidden');
+      document.getElementById('editor-view').classList.remove('hidden');
+    }
+
+    function closeEditor() {
+      document.getElementById('editor-view').classList.add('hidden');
+      document.getElementById('gallery-view').classList.remove('hidden');
+      renderGallery();
+    }
+
+    function setPageDensity(chars, label, btnEl) {
+      editorMaxChars = chars;
+      document.getElementById('density-label').textContent = label;
+      document.querySelectorAll('.density-btn').forEach(b => {
+        b.className = 'density-btn py-1.5 rounded-lg border border-stone-200 text-xs font-semibold text-stone-600 bg-stone-50';
+      });
+      if (btnEl) {
+        btnEl.className = 'density-btn py-1.5 rounded-lg border-2 border-amber-600 text-xs font-bold text-amber-800 bg-amber-50';
+      }
+      recalculatePages();
+    }
+
+    function syncDensityButtonsUI() {
+      const btns = document.querySelectorAll('.density-btn');
+      const map = [180, 255, 330];
+      const labels = ['Short (~180 chars)', 'Medium (~255 chars)', 'Long (~330 chars)'];
+      btns.forEach((b, idx) => {
+        if (map[idx] === editorMaxChars) {
+          document.getElementById('density-label').textContent = labels[idx];
+          b.className = 'density-btn py-1.5 rounded-lg border-2 border-amber-600 text-xs font-bold text-amber-800 bg-amber-50';
+        } else {
+          b.className = 'density-btn py-1.5 rounded-lg border border-stone-200 text-xs font-semibold text-stone-600 bg-stone-50';
+        }
+      });
+    }
+
+    async function handleCoverUpload(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      try {
+        editorCoverData = await compressImageFile(file, 800, 0.82);
+        updateCoverPreviewUI();
+      } catch (err) {
+        showToast('Could not load cover image');
+      }
+      event.target.value = '';
+    }
+
+    function clearCoverImage() {
+      editorCoverData = null;
+      updateCoverPreviewUI();
+    }
+
+    function updateCoverPreviewUI() {
+      const preview = document.getElementById('edit-cover-preview');
+      const clearBtn = document.getElementById('btn-clear-cover');
+      if (editorCoverData) {
+        preview.innerHTML = `<img src="${editorCoverData}" class="w-full h-full object-cover" />`;
+        clearBtn.classList.remove('hidden');
+      } else {
+        preview.innerHTML = `<span class="text-[10px] text-stone-400 text-center px-1">No Cover</span>`;
+        clearBtn.classList.add('hidden');
+      }
+    }
+
+    async function handleMultipleImagesUpload(event) {
+      const files = Array.from(event.target.files || []);
+      if (!files.length) return;
+
+      showToast(`Processing ${files.length} ${files.length === 1 ? 'picture' : 'pictures'}...`);
+      for (const file of files) {
+        try {
+          const compressed = await compressImageFile(file, 1100, 0.82);
+          // Fill first empty slot if one exists, otherwise append sequentially
+          const emptyIdx = editorImages.findIndex(img => !img);
+          if (emptyIdx !== -1) {
+            editorImages[emptyIdx] = compressed;
+          } else {
+            editorImages.push(compressed);
+          }
+        } catch (err) {
+          console.error(err);
+        }
+      }
+      event.target.value = '';
+      recalculatePages();
+    }
+
+    async function replaceSinglePageImage(pageIdx, event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      try {
+        const compressed = await compressImageFile(file, 1100, 0.82);
+        while (editorImages.length <= pageIdx) {
+          editorImages.push(null);
+        }
+        editorImages[pageIdx] = compressed;
+        recalculatePages();
+      } catch (err) {
+        showToast('Could not load picture');
+      }
+      event.target.value = '';
+    }
+
+    function removeSinglePageImage(pageIdx) {
+      if (pageIdx < editorImages.length) {
+        editorImages[pageIdx] = null;
+        // Trim trailing nulls
+        while (editorImages.length > 0 && editorImages[editorImages.length - 1] === null) {
+          editorImages.pop();
+        }
+        recalculatePages();
+      }
+    }
+
+    function recalculatePages() {
+      const rawText = document.getElementById('edit-raw-text').value;
+      editorPageTexts = autoPaginateText(rawText, editorMaxChars);
+
+      const totalPages = Math.max(editorPageTexts.length, editorImages.length);
+      document.getElementById('live-page-badge').textContent = `${totalPages} ${totalPages === 1 ? 'page' : 'pages'}`;
+
+      const container = document.getElementById('editor-pages-preview');
+      container.innerHTML = '';
+
+      if (totalPages === 0) {
+        container.innerHTML = `
+          <div class="text-center py-6 px-3 rounded-xl bg-stone-50 border border-dashed border-stone-200 text-xs text-stone-400">
+            Paste your story above or add pictures to see how pages will be created.
+          </div>
+        `;
+        return;
+      }
+
+      for (let i = 0; i < totalPages; i++) {
+        const textChunk = editorPageTexts[i] || '';
+        const imgData = editorImages[i] || null;
+
+        const row = document.createElement('div');
+        row.className = 'flex items-start gap-3 p-2.5 rounded-xl bg-stone-50 border border-stone-200/80';
+
+        row.innerHTML = `
+          <div class="w-16 h-20 rounded-lg bg-white border border-stone-200 overflow-hidden shrink-0 flex flex-col items-center justify-center relative">
+            ${imgData
+              ? `<img src="${imgData}" class="w-full h-full object-cover" />
+                 <button type="button" onclick="removeSinglePageImage(${i})" title="Remove image"
+                   class="absolute top-0.5 right-0.5 w-5 h-5 rounded-full bg-black/70 text-white text-[10px] flex items-center justify-center">✕</button>`
+              : `<label class="w-full h-full flex flex-col items-center justify-center text-stone-400 cursor-pointer p-1 text-center">
+                   <span class="text-[9px] font-semibold leading-tight">Blank<br/>(+ Pic)</span>
+                   <input type="file" accept="image/*" class="hidden" onchange="replaceSinglePageImage(${i}, event)" />
+                 </label>`
+            }
+          </div>
+          <div class="flex-1 min-w-0">
+            <div class="flex items-center justify-between mb-1">
+              <span class="text-[11px] font-bold text-amber-800">Page ${i + 1}</span>
+              <span class="text-[10px] text-stone-400">${imgData ? 'Picture + Words' : 'Blank Top + Words'}</span>
+            </div>
+            <p class="font-story text-xs text-stone-700 leading-relaxed line-clamp-3">
+              ${escapeHTML(textChunk || '(Picture-only page)')}
+            </p>
+          </div>
+        `;
+
+        container.appendChild(row);
+      }
+    }
+
+    async function saveStoryFromEditor() {
+      const titleInput = document.getElementById('edit-title').value.trim();
+      const rawText = document.getElementById('edit-raw-text').value.trim();
+
+      if (!titleInput) {
+        showToast('Please enter a story title');
+        document.getElementById('edit-title').focus();
+        return;
+      }
+
+      const textChunks = autoPaginateText(rawText, editorMaxChars);
+      const totalPages = Math.max(textChunks.length, editorImages.length);
+
+      if (totalPages === 0) {
+        showToast('Please paste story text or add at least one picture');
+        return;
+      }
+
+      const pages = [];
+      for (let i = 0; i < totalPages; i++) {
+        pages.push({
+          text: textChunks[i] || '',
+          image: editorImages[i] || null
+        });
+      }
+
+      // Default cover to first uploaded picture if user didn't pick a separate cover
+      const finalCover = editorCoverData || pages.find(p => p.image)?.image || null;
+
+      if (editingStoryId) {
+        const idx = stories.findIndex(s => s.id === editingStoryId);
+        if (idx !== -1) {
+          stories[idx] = {
+            ...stories[idx],
+            title: titleInput,
+            coverImage: finalCover,
+            rawText,
+            maxChars: editorMaxChars,
+            pages
+          };
+        }
+        showToast('Story updated!');
+      } else {
+        const newStory = {
+          id: 'story-' + Date.now(),
+          title: titleInput,
+          coverImage: finalCover,
+          rawText,
+          maxChars: editorMaxChars,
+          pages,
+          order: stories.length
+        };
+        stories.unshift(newStory); // Put newly created story at the front
+        showToast('Story added to shelf!');
+      }
+
+      await dbSaveAllStories(stories);
+      closeEditor();
+    }
+
+    function confirmDeleteStory() {
+      if (!editingStoryId) return;
+      const modal = document.getElementById('confirm-modal');
+      document.getElementById('confirm-title').textContent = 'Delete Story?';
+      document.getElementById('confirm-msg').textContent = 'This story and its page pictures will be removed from your phone.';
+      document.getElementById('confirm-yes-btn').onclick = async () => {
+        stories = stories.filter(s => s.id !== editingStoryId);
+        await dbSaveAllStories(stories);
+        closeConfirmModal();
+        closeEditor();
+        showToast('Story deleted');
+      };
+      modal.classList.remove('hidden');
+    }
+
+    function closeConfirmModal() {
+      document.getElementById('confirm-modal').classList.add('hidden');
+    }
+
+    /* ==========================================================================
+       JSON EXPORT / IMPORT BACKUP
+       ========================================================================== */
+    function openBackupModal() {
+      document.getElementById('backup-modal').classList.remove('hidden');
+    }
+
+    function closeBackupModal() {
+      document.getElementById('backup-modal').classList.add('hidden');
+    }
+
+    function exportLibraryJSON() {
+      const payload = {
+        app: 'StoryShelf',
+        exportedAt: new Date().toISOString(),
+        stories
+      };
+      const blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `story-shelf-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      closeBackupModal();
+      showToast('Backup downloaded');
+    }
+
+    function importLibraryJSON(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = async (e) => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          if (!parsed || !Array.isArray(parsed.stories)) {
+            throw new Error('Invalid backup format');
+          }
+          stories = parsed.stories;
+          await dbSaveAllStories(stories);
+          renderGallery();
+          closeBackupModal();
+          showToast(`Restored ${stories.length} stories`);
+        } catch (err) {
+          showToast('Invalid backup file');
+        }
+      };
+      reader.readAsText(file);
+      event.target.value = '';
+    }
+
+    /* ==========================================================================
+       UTILITIES & INITIALIZATION
+       ========================================================================== */
+    let toastTimer = null;
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      document.getElementById('toast-text').textContent = msg;
+      toast.classList.remove('opacity-0');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.add('opacity-0');
+      }, 2300);
+    }
+
+    function escapeHTML(str) {
+      return (str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    window.addEventListener('DOMContentLoaded', async () => {
+      try {
+        await initDB();
+        const initialized = await dbGetMeta('initialized');
+        if (!initialized) {
+          stories = getDefaultSampleStories();
+          await dbSaveAllStories(stories);
+          await dbSetMeta('initialized', true);
+        } else {
+          stories = await dbGetAllStories();
+        }
+        lastClickedStoryId = await dbGetMeta('lastClickedStoryId');
+        renderGallery();
+      } catch (err) {
+        console.error('Database error:', err);
+        stories = getDefaultSampleStories();
+        renderGallery();
+      }
+    });
+  </script>
+</body>
+</html>
